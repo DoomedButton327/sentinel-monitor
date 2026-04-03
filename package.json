@@ -1,0 +1,26 @@
+{
+  "name": "sentinel-agent",
+  "version": "1.0.0",
+  "description": "Local system monitoring agent for SENTINEL remote control system",
+  "main": "sentinel-agent.js",
+  "scripts": {
+    "start": "node sentinel-agent.js",
+    "install-deps": "npm install"
+  },
+  "keywords": [
+    "monitoring",
+    "remote",
+    "system",
+    "webrtc",
+    "p2p"
+  ],
+  "author": "DoomedButton327",
+  "license": "MIT",
+  "dependencies": {
+    "peerjs": "^1.5.1"
+  },
+  "engines": {
+    "node": ">=14.0.0"
+  },
+  "devDependencies": {}
+}
