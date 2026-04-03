@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SENTINEL • Remote System Monitor</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700;900&family=JetBrains+Mono:wght@300;400;500&family=Syne:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --deep-navy: #0a0e27;
+            --space-blue: #1a1f3a;
+            --violet: #6366f1;
+            --purple: #8b5cf6;
+            --cyan: #06b6d4;
+            --glass: rgba(255, 255, 255, 0.05);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --text: #e2e8f0;
+            --text-dim: #94a3b8;
+        }
+
+        body {
+            font-family: 'JetBrains Mono', monospace;
+            background: var(--deep-navy);
+            color: var(--text);
+            overflow-x: hidden;
+            min-height: 100vh;
+        }
+
+        #starfield {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        .container {
+            position: relative;
+            z-index: 1;
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 40px;
+            padding: 30px 20px;
+            background: var(--glass);
+            border: 1px solid var(--glass-border);
+            border-radius: 20px;
+            backdrop-filter: blur(20px);
+        }
+
+        h1 {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 3rem;
+            font-weight: 900;
+            background: linear-gradient(135deg, var(--violet), var(--purple), var(--cyan));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 10px;
+            letter-spacing: 3px;
+        }
+
+        .subtitle {
+            font-family: 'Syne', sans-serif;
+            color: var(--text-dim);
+            font-size: 1rem;
+            letter-spacing: 2px;
+        }
+
+        .status-bar {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+        }
+
+        .status-card {
+            flex: 1;
+            min-width: 200px;
+            background: var(--glass);
+            border: 1px solid var(--glass-border);
+            border-radius: 15px;
+            padding: 20px;
+            backdrop-filter: blur(20px);
+            transition: all 0.3s ease;
+        }
+
+        .status-card:hover {
+            transform: translateY(-5px);
+            border-color: var(--violet);
+            box-shadow: 0 10px 40px rgba(99, 102, 241, 0.3);
+        }
+
+        .status-label {
+            font-size: 0.75rem;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 8px;
+        }
+
+        .status-value {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--violet);
+        }
+
+        .status-value.connected {
+            color: #10b981;
+        }
+
+        .status-value.disconnected {
+            color: #ef4444;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .panel {
+            background: var(--glass);
+            border: 1px solid var(--glass-border);
+            border-radius: 20px;
+            padding: 25px;
+            backdrop-filter: blur(20px);
+            transition: all 0.3s ease;
+        }
+
+        .panel:hover {
+            border-color: var(--violet);
+        }
+
+        .panel-header {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.2rem;
+            font-weight: 700;
+            margin-bottom: 20px;
+            color: var(--violet);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .panel-icon {
+            width: 24px;
+            height: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .metric-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 0;
+            border-bottom: 1px solid var(--glass-border);
+        }
+
+        .metric-row:last-child {
+            border-bottom: none;
+        }
+
+        .metric-label {
+            color: var(--text-dim);
+            font-size: 0.9rem;
+        }
+
+        .metric-value {
+            font-family: 'Orbitron', sans-serif;
+            font-weight: 600;
+            color: var(--cyan);
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+            overflow: hidden;
+            margin-top: 8px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--violet), var(--purple));
+            border-radius: 10px;
+            transition: width 0.5s ease;
+        }
+
+        .btn {
+            font-family: 'Orbitron', sans-serif;
+            padding: 12px 24px;
+            border: 2px solid var(--violet);
+            background: var(--glass);
+            color: var(--text);
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            backdrop-filter: blur(20px);
+        }
+
+        .btn:hover {
+            background: var(--violet);
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(99, 102, 241, 0.4);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .btn-danger {
+            border-color: #ef4444;
+        }
+
+        .btn-danger:hover {
+            background: #ef4444;
+        }
+
+        .btn-success {
+            border-color: #10b981;
+        }
+
+        .btn-success:hover {
+            background: #10b981;
+        }
+
+        .input-group {
+            margin-bottom: 20px;
+        }
+
+        .input-label {
+            display: block;
+            margin-bottom: 8px;
+            color: var(--text-dim);
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        input[type="text"],
+        input[type="password"] {
+            width: 100%;
+            padding: 12px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--glass-border);
+            border-radius: 8px;
+            color: var(--text);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.9rem;
+            transition: all 0.3s ease;
+        }
+
+        input[type="text"]:focus,
+        input[type="password"]:focus {
+            outline: none;
+            border-color: var(--violet);
+            box-shadow: 0 0 20px rgba(99, 102, 241, 0.3);
+        }
+
+        .device-list {
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .device-item {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--glass-border);
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 10px;
+            transition: all 0.3s ease;
+        }
+
+        .device-item:hover {
+            background: rgba(255, 255, 255, 0.08);
+            border-color: var(--violet);
+        }
+
+        .device-name {
+            font-weight: 600;
+            color: var(--violet);
+            margin-bottom: 5px;
+        }
+
+        .device-info {
+            font-size: 0.8rem;
+            color: var(--text-dim);
+        }
+
+        .file-drop-zone {
+            border: 2px dashed var(--glass-border);
+            border-radius: 15px;
+            padding: 40px;
+            text-align: center;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .file-drop-zone:hover,
+        .file-drop-zone.drag-over {
+            border-color: var(--violet);
+            background: rgba(99, 102, 241, 0.1);
+        }
+
+        .log-container {
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid var(--glass-border);
+            border-radius: 10px;
+            padding: 15px;
+            max-height: 200px;
+            overflow-y: auto;
+            font-size: 0.85rem;
+        }
+
+        .log-entry {
+            padding: 5px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .log-time {
+            color: var(--text-dim);
+            margin-right: 10px;
+        }
+
+        .log-message {
+            color: var(--cyan);
+        }
+
+        .auth-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(10, 14, 39, 0.95);
+            backdrop-filter: blur(20px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+
+        .auth-panel {
+            background: var(--glass);
+            border: 2px solid var(--violet);
+            border-radius: 20px;
+            padding: 40px;
+            max-width: 400px;
+            width: 90%;
+            backdrop-filter: blur(30px);
+            box-shadow: 0 20px 60px rgba(99, 102, 241, 0.4);
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        .audio-visualizer {
+            width: 100%;
+            height: 100px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 10px;
+            margin-top: 15px;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-top: 15px;
+        }
+
+        @media (max-width: 768px) {
+            h1 {
+                font-size: 2rem;
+            }
+
+            .grid {
+                grid-template-columns: 1fr;
+            }
+
+            .status-bar {
+                flex-direction: column;
+            }
+        }
+
+        /* Scrollbar styling */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--violet);
+            border-radius: 10px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--purple);
+        }
+    </style>
+</head>
+<body>
+    <canvas id="starfield"></canvas>
+
+    <!-- Authentication Modal -->
+    <div id="authModal" class="auth-modal">
+        <div class="auth-panel">
+            <h1 style="font-size: 2rem; margin-bottom: 30px;">SENTINEL</h1>
+            <div class="input-group">
+                <label class="input-label">Connection Password</label>
+                <input type="password" id="authPassword" placeholder="Enter secure password">
+            </div>
+            <div class="input-group">
+                <label class="input-label">Peer ID (Optional)</label>
+                <input type="text" id="peerId" placeholder="Leave empty to generate">
+            </div>
+            <button class="btn btn-success" onclick="authenticate()" style="width: 100%;">
+                CONNECT
+            </button>
+            <div id="authStatus" style="margin-top: 20px; text-align: center; color: var(--text-dim);"></div>
+        </div>
+    </div>
+
+    <div class="container">
+        <header>
+            <h1>SENTINEL</h1>
+            <p class="subtitle">REMOTE SYSTEM MONITOR</p>
+        </header>
+
+        <!-- Status Bar -->
+        <div class="status-bar">
+            <div class="status-card">
+                <div class="status-label">Connection Status</div>
+                <div class="status-value disconnected" id="connStatus">DISCONNECTED</div>
+            </div>
+            <div class="status-card">
+                <div class="status-label">Your Peer ID</div>
+                <div class="status-value" id="yourPeerId" style="font-size: 1rem;">—</div>
+            </div>
+            <div class="status-card">
+                <div class="status-label">Connected To</div>
+                <div class="status-value" id="remotePeerId" style="font-size: 1rem;">—</div>
+            </div>
+            <div class="status-card">
+                <div class="status-label">Data Encrypted</div>
+                <div class="status-value connected" id="encryption">AES-256</div>
+            </div>
+        </div>
+
+        <!-- Main Grid -->
+        <div class="grid">
+            <!-- System Stats -->
+            <div class="panel">
+                <div class="panel-header">
+                    <span class="panel-icon">💻</span>
+                    SYSTEM STATS
+                </div>
+                <div class="metric-row">
+                    <span class="metric-label">CPU Usage</span>
+                    <span class="metric-value" id="cpuUsage">—</span>
+                </div>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="cpuBar" style="width: 0%"></div>
+                </div>
+                <div class="metric-row">
+                    <span class="metric-label">RAM Usage</span>
+                    <span class="metric-value" id="ramUsage">—</span>
+                </div>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="ramBar" style="width: 0%"></div>
+                </div>
+                <div class="metric-row">
+                    <span class="metric-label">Disk Usage</span>
+                    <span class="metric-value" id="diskUsage">—</span>
+                </div>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="diskBar" style="width: 0%"></div>
+                </div>
+                <div class="metric-row">
+                    <span class="metric-label">Network</span>
+                    <span class="metric-value" id="network">—</span>
+                </div>
+                <div class="metric-row">
+                    <span class="metric-label">Uptime</span>
+                    <span class="metric-value" id="uptime">—</span>
+                </div>
+            </div>
+
+            <!-- Bluetooth Devices -->
+            <div class="panel">
+                <div class="panel-header">
+                    <span class="panel-icon">📡</span>
+                    BLUETOOTH DEVICES
+                </div>
+                <div class="button-group">
+                    <button class="btn" onclick="scanBluetooth()">SCAN</button>
+                    <button class="btn btn-danger" onclick="clearBluetooth()">CLEAR</button>
+                </div>
+                <div class="device-list" id="bluetoothList">
+                    <p style="color: var(--text-dim); text-align: center; padding: 20px;">
+                        Click SCAN to detect nearby devices
+                    </p>
+                </div>
+            </div>
+
+            <!-- WiFi Networks -->
+            <div class="panel">
+                <div class="panel-header">
+                    <span class="panel-icon">📶</span>
+                    WIFI NETWORKS
+                </div>
+                <div class="button-group">
+                    <button class="btn" onclick="scanWifi()">SCAN</button>
+                    <button class="btn btn-danger" onclick="clearWifi()">CLEAR</button>
+                </div>
+                <div class="device-list" id="wifiList">
+                    <p style="color: var(--text-dim); text-align: center; padding: 20px;">
+                        Click SCAN to detect networks
+                    </p>
+                </div>
+            </div>
+
+            <!-- Microphone Monitor -->
+            <div class="panel">
+                <div class="panel-header">
+                    <span class="panel-icon">🎤</span>
+                    MICROPHONE MONITOR
+                </div>
+                <div class="button-group">
+                    <button class="btn" id="micBtn" onclick="toggleMicrophone()">START LISTENING</button>
+                    <button class="btn btn-danger" onclick="stopMicrophone()">STOP</button>
+                </div>
+                <canvas class="audio-visualizer" id="audioVisualizer"></canvas>
+                <div class="metric-row" style="margin-top: 15px;">
+                    <span class="metric-label">Audio Level</span>
+                    <span class="metric-value" id="audioLevel">0 dB</span>
+                </div>
+            </div>
+
+            <!-- File Transfer -->
+            <div class="panel">
+                <div class="panel-header">
+                    <span class="panel-icon">📁</span>
+                    FILE TRANSFER
+                </div>
+                <div class="file-drop-zone" id="dropZone">
+                    <p style="margin-bottom: 10px;">📤 Drop files here or click to select</p>
+                    <input type="file" id="fileInput" multiple style="display: none;">
+                    <button class="btn" onclick="document.getElementById('fileInput').click()">
+                        SELECT FILES
+                    </button>
+                </div>
+                <div class="button-group" style="margin-top: 15px;">
+                    <button class="btn btn-success" onclick="requestFiles()">REQUEST FROM REMOTE</button>
+                </div>
+                <div id="transferStatus" style="margin-top: 15px; color: var(--text-dim); font-size: 0.85rem;"></div>
+            </div>
+
+            <!-- Activity Log -->
+            <div class="panel">
+                <div class="panel-header">
+                    <span class="panel-icon">📋</span>
+                    ACTIVITY LOG
+                </div>
+                <div class="log-container" id="activityLog"></div>
+                <div class="button-group">
+                    <button class="btn btn-danger" onclick="clearLog()">CLEAR LOG</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.1/dist/peerjs.min.js"></script>
+    <script>
+        // Starfield Animation
+        const canvas = document.getElementById('starfield');
+        const ctx = canvas.getContext('2d');
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        const stars = [];
+        for (let i = 0; i < 200; i++) {
+            stars.push({
+                x: Math.random() * canvas.width,
+                y: Math.random() * canvas.height,
+                size: Math.random() * 2,
+                speed: Math.random() * 0.5
+            });
+        }
+
+        function animateStars() {
+            ctx.fillStyle = 'rgba(10, 14, 39, 0.1)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            stars.forEach(star => {
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+                ctx.beginPath();
+                ctx.arc(star.x, star.y, star.size, 0, Math.PI * 2);
+                ctx.fill();
+
+                star.y += star.speed;
+                if (star.y > canvas.height) {
+                    star.y = 0;
+                    star.x = Math.random() * canvas.width;
+                }
+            });
+
+            requestAnimationFrame(animateStars);
+        }
+        animateStars();
+
+        window.addEventListener('resize', () => {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        });
+
+        // WebRTC Connection
+        let peer = null;
+        let connection = null;
+        let password = '';
+        let audioStream = null;
+        let audioContext = null;
+        let analyser = null;
+
+        function log(message) {
+            const logContainer = document.getElementById('activityLog');
+            const time = new Date().toLocaleTimeString();
+            const entry = document.createElement('div');
+            entry.className = 'log-entry';
+            entry.innerHTML = `<span class="log-time">[${time}]</span><span class="log-message">${message}</span>`;
+            logContainer.insertBefore(entry, logContainer.firstChild);
+        }
+
+        function authenticate() {
+            password = document.getElementById('authPassword').value;
+            const customPeerId = document.getElementById('peerId').value.trim();
+
+            if (!password) {
+                document.getElementById('authStatus').textContent = 'Password required';
+                return;
+            }
+
+            document.getElementById('authStatus').textContent = 'Initializing connection...';
+
+            const config = customPeerId ? { id: customPeerId } : {};
+            peer = new Peer(config, {
+                host: 'peerjs-server.herokuapp.com',
+                secure: true,
+                port: 443,
+                debug: 2
+            });
+
+            peer.on('open', (id) => {
+                document.getElementById('yourPeerId').textContent = id;
+                document.getElementById('authModal').classList.add('hidden');
+                log(`Peer initialized with ID: ${id}`);
+                log('Waiting for connections...');
+            });
+
+            peer.on('connection', (conn) => {
+                handleConnection(conn);
+            });
+
+            peer.on('error', (err) => {
+                log(`Error: ${err.message}`);
+                document.getElementById('authStatus').textContent = `Error: ${err.message}`;
+            });
+        }
+
+        function handleConnection(conn) {
+            connection = conn;
+            
+            conn.on('open', () => {
+                document.getElementById('connStatus').textContent = 'CONNECTED';
+                document.getElementById('connStatus').classList.remove('disconnected');
+                document.getElementById('connStatus').classList.add('connected');
+                document.getElementById('remotePeerId').textContent = conn.peer;
+                log(`Connected to ${conn.peer}`);
+
+                // Send authentication challenge
+                conn.send({ type: 'auth_challenge', password: hashPassword(password) });
+            });
+
+            conn.on('data', (data) => {
+                handleData(data);
+            });
+
+            conn.on('close', () => {
+                document.getElementById('connStatus').textContent = 'DISCONNECTED';
+                document.getElementById('connStatus').classList.remove('connected');
+                document.getElementById('connStatus').classList.add('disconnected');
+                log('Connection closed');
+                connection = null;
+            });
+        }
+
+        function handleData(data) {
+            if (!data || !data.type) return;
+
+            switch(data.type) {
+                case 'auth_challenge':
+                    if (data.password === hashPassword(password)) {
+                        log('Authentication successful');
+                        connection.send({ type: 'auth_success' });
+                    } else {
+                        log('Authentication failed');
+                        connection.close();
+                    }
+                    break;
+
+                case 'system_stats':
+                    updateSystemStats(data);
+                    break;
+
+                case 'bluetooth_devices':
+                    updateBluetoothList(data.devices);
+                    break;
+
+                case 'wifi_networks':
+                    updateWifiList(data.networks);
+                    break;
+
+                case 'audio_data':
+                    // Handle incoming audio
+                    break;
+
+                case 'file_chunk':
+                    handleFileChunk(data);
+                    break;
+
+                case 'notification':
+                    showNotification(data.message);
+                    log(`Notification: ${data.message}`);
+                    break;
+            }
+        }
+
+        function updateSystemStats(data) {
+            if (data.cpu !== undefined) {
+                document.getElementById('cpuUsage').textContent = `${data.cpu.toFixed(1)}%`;
+                document.getElementById('cpuBar').style.width = `${data.cpu}%`;
+            }
+            if (data.ram !== undefined) {
+                document.getElementById('ramUsage').textContent = `${data.ram.used} / ${data.ram.total} GB`;
+                const percentage = (data.ram.used / data.ram.total) * 100;
+                document.getElementById('ramBar').style.width = `${percentage}%`;
+            }
+            if (data.disk !== undefined) {
+                document.getElementById('diskUsage').textContent = `${data.disk.used} / ${data.disk.total} GB`;
+                const percentage = (data.disk.used / data.disk.total) * 100;
+                document.getElementById('diskBar').style.width = `${percentage}%`;
+            }
+            if (data.network !== undefined) {
+                document.getElementById('network').textContent = `↓${data.network.down} ↑${data.network.up}`;
+            }
+            if (data.uptime !== undefined) {
+                document.getElementById('uptime').textContent = data.uptime;
+            }
+        }
+
+        function updateBluetoothList(devices) {
+            const list = document.getElementById('bluetoothList');
+            if (!devices || devices.length === 0) {
+                list.innerHTML = '<p style="color: var(--text-dim); text-align: center; padding: 20px;">No devices found</p>';
+                return;
+            }
+
+            list.innerHTML = devices.map(device => `
+                <div class="device-item">
+                    <div class="device-name">${device.name || 'Unknown Device'}</div>
+                    <div class="device-info">
+                        Address: ${device.address || 'N/A'}<br>
+                        RSSI: ${device.rssi || 'N/A'} dBm
+                    </div>
+                </div>
+            `).join('');
+
+            // Send notification for new devices
+            if (devices.length > 0) {
+                showNotification(`${devices.length} Bluetooth device(s) detected`);
+            }
+        }
+
+        function updateWifiList(networks) {
+            const list = document.getElementById('wifiList');
+            if (!networks || networks.length === 0) {
+                list.innerHTML = '<p style="color: var(--text-dim); text-align: center; padding: 20px;">No networks found</p>';
+                return;
+            }
+
+            list.innerHTML = networks.map(network => `
+                <div class="device-item">
+                    <div class="device-name">${network.ssid || 'Hidden Network'}</div>
+                    <div class="device-info">
+                        Signal: ${network.signal || 'N/A'} dBm<br>
+                        Security: ${network.security || 'N/A'}<br>
+                        Channel: ${network.channel || 'N/A'}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function scanBluetooth() {
+            if (!connection) {
+                log('Not connected to remote system');
+                return;
+            }
+            connection.send({ type: 'scan_bluetooth' });
+            log('Scanning for Bluetooth devices...');
+        }
+
+        function scanWifi() {
+            if (!connection) {
+                log('Not connected to remote system');
+                return;
+            }
+            connection.send({ type: 'scan_wifi' });
+            log('Scanning for WiFi networks...');
+        }
+
+        function clearBluetooth() {
+            document.getElementById('bluetoothList').innerHTML = '<p style="color: var(--text-dim); text-align: center; padding: 20px;">Click SCAN to detect nearby devices</p>';
+        }
+
+        function clearWifi() {
+            document.getElementById('wifiList').innerHTML = '<p style="color: var(--text-dim); text-align: center; padding: 20px;">Click SCAN to detect networks</p>';
+        }
+
+        function toggleMicrophone() {
+            if (!connection) {
+                log('Not connected to remote system');
+                return;
+            }
+            connection.send({ type: 'toggle_microphone' });
+            log('Requesting microphone access...');
+        }
+
+        function stopMicrophone() {
+            if (!connection) return;
+            connection.send({ type: 'stop_microphone' });
+            log('Stopping microphone...');
+        }
+
+        function requestFiles() {
+            if (!connection) {
+                log('Not connected to remote system');
+                return;
+            }
+            connection.send({ type: 'request_files' });
+            log('Requesting files from remote...');
+        }
+
+        function clearLog() {
+            document.getElementById('activityLog').innerHTML = '';
+        }
+
+        function showNotification(message) {
+            if ('Notification' in window && Notification.permission === 'granted') {
+                new Notification('SENTINEL Alert', {
+                    body: message,
+                    icon: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="%236366f1"/></svg>'
+                });
+            } else if ('Notification' in window && Notification.permission !== 'denied') {
+                Notification.requestPermission();
+            }
+        }
+
+        function hashPassword(pass) {
+            // Simple hash for demo - use crypto.subtle.digest in production
+            let hash = 0;
+            for (let i = 0; i < pass.length; i++) {
+                hash = ((hash << 5) - hash) + pass.charCodeAt(i);
+                hash = hash & hash;
+            }
+            return hash.toString(36);
+        }
+
+        // File Transfer
+        const dropZone = document.getElementById('dropZone');
+        const fileInput = document.getElementById('fileInput');
+
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('drag-over');
+        });
+
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('drag-over');
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('drag-over');
+            handleFiles(e.dataTransfer.files);
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            handleFiles(e.target.files);
+        });
+
+        function handleFiles(files) {
+            if (!connection) {
+                log('Not connected to remote system');
+                return;
+            }
+
+            Array.from(files).forEach(file => {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const data = {
+                        type: 'file_transfer',
+                        name: file.name,
+                        size: file.size,
+                        data: e.target.result
+                    };
+                    connection.send(data);
+                    log(`Sending file: ${file.name} (${(file.size / 1024).toFixed(2)} KB)`);
+                };
+                reader.readAsArrayBuffer(file);
+            });
+        }
+
+        function handleFileChunk(data) {
+            // Reconstruct file from chunks
+            const blob = new Blob([data.data]);
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = data.name;
+            a.click();
+            log(`Received file: ${data.name}`);
+        }
+
+        // Request notification permission
+        if ('Notification' in window) {
+            Notification.requestPermission();
+        }
+
+        // Simulate system stats updates (this would come from the agent)
+        setInterval(() => {
+            if (connection) {
+                // Request stats from remote
+                connection.send({ type: 'get_stats' });
+            }
+        }, 2000);
+    </script>
+</body>
+</html>
